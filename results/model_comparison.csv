@@ -1,0 +1,8 @@
+,mean_gain,worst_session,sessions_better,sessions
+"Random walk, Gaussian",0,0,0,8
+"Random walk, Student-t",0.164127,-0.149152,5,8
+"Mean-reverting (OU), Gaussian",-0.00807776,-0.0500559,2,8
+"Mean-reverting (OU), Student-t",0.168336,-0.156768,5,8
+"Random walk + return, Gaussian",0.6984,0.366462,8,8
+"Random walk + return, Student-t",0.822412,0.379283,8,8
+"OU + return, Student-t",0.818871,0.375533,8,8

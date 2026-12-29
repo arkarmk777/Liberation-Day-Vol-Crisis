@@ -1,0 +1,247 @@
+% Generated from report.tex.j2 by `python -m ldvol`. Edit the template, not report.tex.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,graphicx,booktabs,array,caption,titlesec,xcolor}
+\usepackage[margin=2.1cm,top=1.9cm,bottom=1.9cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\titlespacing*{\section}{0pt}{9pt plus 2pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt}{2pt}
+\titleformat*{\section}{\large\bfseries}
+\titleformat*{\subsection}{\normalsize\bfseries}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{8pt plus 2pt}\setlength{\floatsep}{7pt plus 2pt}\setlength{\intextsep}{7pt plus 2pt}
+\renewcommand{\topfraction}{0.95}\renewcommand{\bottomfraction}{0.9}\renewcommand{\textfraction}{0.04}\renewcommand{\floatpagefraction}{0.85}
+\newcommand{\pct}{\,\%}
+\begin{document}
+\begin{center}
+{\Large\bfseries SPX options around the April 2025 tariff announcements}\\[3pt]
+{\normalsize QF620 Stochastic Modelling in Finance}
+\end{center}
+
+\section*{Executive summary}
+We use three-second quotes on S\&P 500 (SPX) options, E-mini futures (ES), SPX and VIX for 1--10 April 2025.
+
+\textbf{Index and implied volatility.} ES fell 15.2\pct{} from 16:00 on 2 April to its low at 03:04 on 7 April. The largest single-day loss was on 4 April (SPX \ensuremath{-}6.0\pct{} close to close), the day China retaliated. VIX went from 21.4 at the 2 April close to a highest recorded 60.1 on 7 April. Within the April expiry, at-the-money (ATM) volatility rose from 19.7\pct{} to 44.3\pct{} in two sessions.
+
+\textbf{Risk-neutral distribution.} For the April expiry, the probability of SPX settling below 5000 rose from 1\pct{} to 33\pct{} between 2 and 4 April, and the interquartile range widened from 278 to 511 points. The distribution did not just shift: it spread out.
+
+\textbf{Dynamics of the volatility index.} Changes in the log index are fat-tailed and tied closely to the futures return: about \ensuremath{-}7.2\pct{} per +1\pct{} in ES for the two-week April expiry and \ensuremath{-}4.5\pct{} for the five-week May expiry. We cannot reject a random walk within a session, but the test is weak and the estimate leans on one level shift on 9 April.
+
+\textbf{Hedging.} At-the-money volatility moved 1.9 times as much as sliding along a fixed smile implies. Correcting the hedge ratio for this, with past sessions only, cut the squared error of a five-minute hedge by 41\pct{} (95\pct{} interval 30--54\pct{}).
+
+\textbf{Rebound.} The low came at 03:04 on 7 April and was nearly retested at 01:39 on 9 April. The rebound that held to the end of the sample began at 13:18--13:19 on 9 April with the 90-day pause. Within about ten minutes ES was 4--6\pct{} higher and ATM volatility had fallen from 39\pct{} to about 31\pct{}. Skew fell with the level of volatility but not relative to it, and the relief was partial: VIX closed at 33.4, still well above 21.4.
+
+\textbf{One warning governs every comparison below.} The files hold a single expiry per date: 16 April up to 4 April, then 15 May from 6 April. Any raw change in volatility, skew, density or SABR parameters across that weekend mixes news with a jump in maturity from about 13 to 39 days. We compare like with like only inside each expiry, and use VIX, which has a constant 30-day maturity, to bridge the gap.
+
+\section{Data, models and assumptions}
+\subsection{Data and trading hours}
+Regular trading hours (RTH) files cover 09:31--16:15 and overnight (ETH) files 20:15--09:15. That leaves two daily blind spots, 16:15--20:15 and 09:15--09:31, and there is a 34-minute hole on the evening of Sunday 6 April. The overnight file for 9 April is empty and 10 April starts at 09:57, so nothing is observed for 17.7 hours after the 9 April rally. We have 15 usable sessions and take one snapshot a minute (8,607 in total), always the last quote at or before the minute. Event windows use the full three-second data. Four features of the data needed handling.
+
+\emph{The overnight SPX column is not an index.} ES minus SPX is exactly constant within each overnight file (33.95 to 41.43 points), so the column is ES shifted by a constant. On Sunday 6 April the constant is \ensuremath{-}286.27, which puts the ``SPX'' about 301 points above the option-implied forward. We never use it. In RTH the cash index freezes at 16:00 and lags in fast markets: the basis reached 88 points after the close on 2 April and 81 during the 9 April rally.
+
+\emph{Stale VIX.} Overnight VIX values before 03:15 repeat the previous close and are dropped.
+
+\emph{Placeholders and torn reads.} A price of $-1$ means no quote. In fast markets some cross-sections mix old and new quotes, visible as bid \emph{and} ask out of order along the strikes. This affects 1.3\pct{} of snapshots; we replace those with the latest clean cross-section of the previous 15 seconds, leaving 0.2\pct{}.
+
+\emph{Expiry labels.} Both labels (16 April, 15 May) are the last trading days of the AM-settled monthly options, which fix at the next morning's open (Good Friday was 18 April). We assume this. If the contracts were PM-settled instead, every volatility would be 2.6--3.0\pct{} higher in relative terms for April and 1.0\pct{} higher for May. Densities would not change, because they depend on total variance only.
+
+\subsection{Forward, implied volatility and volatility index}
+Put--call parity, $C-P=D(F-K)$, gives the forward $F$ and discount factor $D$ without assuming a spot, a dividend or a rate. The slope $D$ is noisy: session medians imply rates from 4.2\pct{} to 5.7\pct{}. We therefore pool it into one rate per expiry (5.3\pct{} and 4.9\pct{}) and take $F$ as the median of $K+(C-P)/D$ over strikes within 100 points of the money, which disagree with each other by 0.36 points at most (session median of the cross-strike standard deviation). The pooled values should not be read as market rates. The choice is immaterial: a flat 4.3\pct{} moves ATM volatility by at most 0.03 volatility points (vp).
+
+Volatilities are Black-76, from out-of-the-money mid quotes with a positive bid and a bid--ask spread below 75\pct{} of mid. Our volatility index applies the VIX formula to the listed strikes at the option's own maturity,
+\begin{equation*}
+\sigma^2=\frac{2}{T}\sum_i\frac{\Delta K_i}{K_i^2}\,\frac{Q(K_i)}{D}-\frac1T\Big(\frac{F}{K_0}-1\Big)^2+\text{(tails beyond the grid)} .
+\end{equation*}
+The strikes stop at 4600. When the forward is near 4850, a VIX formula applied to listed strikes misses much of the variance. We add a power-law continuation of put and call prices that matches level and slope at the last strikes. The tails contribute 7\pct{} of variance before the announcement but 50\pct{} in the median minute of the 6--7 April overnight session. At the low the index is 35.6\pct{} from listed strikes only, 54.0\pct{} with our tail and 56.1\pct{} with an SVI tail. A model-free floor from the convexity of put prices is 45.2\pct{}. The crash-period level is thus uncertain by several points, while ATM volatility is not affected.
+
+\subsection{SABR}
+We fit $dF=\alpha_tF^\beta dW$, $d\alpha_t=\nu\alpha_t dZ$, $\mathrm{corr}(dW,dZ)=\rho$ with the Hagan et al.\ (2002) formula to each snapshot, weighting errors by the bid--ask spread and using strikes within 2.5 ATM standard deviations. One smile cannot separate $\beta$ from $\rho$, so we fix $\beta=1$. Then $\alpha$ is the ATM volatility up to a small correction. The alternatives fit no better: median error for $\beta=0,\,0.5,\,1$ is 0.50, 0.49 and 0.49~vp in April, and 0.38, 0.30 and 0.24~vp in May. Because $\nu$ scales roughly with $1/\sqrt T$, we report $\nu\sqrt T$.
+
+\subsection{Risk-neutral densities}
+Breeden and Litzenberger (1978) give the density as $\partial^2(P/D)/\partial K^2$. Differentiating raw quotes twice amplifies noise, so we make the density the unknown. We solve for non-negative masses on a 12.5-point grid, plus the total probability below 4600 and above 6600, such that the implied prices match the quotes. Among solutions pricing 95\pct{} of quotes to within a quarter of the bid--ask width, we take the smoothest, and we never let the smoothing fall below a small floor. The result is free of butterfly arbitrage by construction and assumes no shape outside the grid. We report outside mass as a number and do not draw it. The mean, rebuilt with the two boundary option prices standing in for the tails, matches $F$ within 0.15 points at all 15 instants used. An arbitrage-penalised SVI fit gives cumulative probabilities within 2.6 percentage points (pp), and mass below 4600 within 2.4~pp. Against raw put price differences the largest gap, at P(below 4625), is 4.0~pp. We therefore treat differences smaller than about 4~pp as noise. The smoothing follows the bid--ask width, so curves from calm and stressed moments are not equally sharp.
+
+\section{How SPX and implied volatility behaved}
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig1_overview}
+\caption{ES and volatility indices. Closed hours take no width; grey bands are overnight sessions. A: tariffs announced (2 April, 16:07). B: China's 34\pct{} retaliation (4 April, 07:21). C: false pause report (7 April, about 10:10). D: China raises its tariff to 84\pct{} (9 April, 07:00). E: 90-day pause (9 April, 13:18). At the black line our index changes from the April to the May expiry; VIX does not.}\label{fig:overview}
+\end{figure}
+
+\textbf{The first reaction was up, and its reversal was not recorded.} The event file times the announcement at 16:07 on 2 April. ES barely moved until about 16:13, then jumped 1.0\pct{}, and ATM volatility fell from 19.7\pct{} to 18.1\pct{} (Figure~\ref{fig:events}). The data stop at 16:15. When they resume at 20:15, ES is 4.0\pct{} lower and ATM volatility 7.8~vp higher. That gap is 25\pct{} of the whole fall to the 7 April low in log terms. The weekend gap is another 25\pct{}. More than half of the fall happened while the market was being recorded.
+
+\textbf{The second leg was larger.} Volatility drifted up on 3 April (SPX \ensuremath{-}4.9\pct{}), but the smile changed character early on 4 April. ES fell 217~bp between 06:00 and 07:20 and ATM volatility rose from 29.1\pct{} to 37.1\pct{}. The file stamps China's 34\pct{} tariff at 07:21, \emph{after} this move; ES lost a further 56~bp in the next half hour. Either the news reached the market before the stamp or something else moved it. Prices alone cannot say which.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig2_surface}
+\caption{Implied volatility by strike and time, from out-of-the-money mid quotes. This is a strike--time surface, not a term structure: each instant has one expiry. Colour jumps at the black line are partly a maturity effect. Blank areas have no usable bid.}\label{fig:surface}
+\end{figure}
+
+\textbf{Reading across the roll.} From Friday's last snapshot to the first VIX print after the weekend, ES fell from 5,105 to 4,888 and VIX rose from 45.3 to 60.1. Our ATM volatility went from 45.4\pct{} to 45.2\pct{}. Taken at face value that says the weekend did nothing. But the April options had 13 days left and the May options 39. The likeliest reading is that short-dated volatility stood well above longer-dated volatility, so moving to the longer expiry hid a further rise. The same mismatch explains why our index sits above VIX in April (median gap +1.3 points) and below it in May (\ensuremath{-}4.6). Part of the May gap may also be tail variance that our extrapolation understates. Within the May expiry the two series move together (correlation of levels 0.98).
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig4_tracked}
+\caption{Volatility of an out-of-the-money put, the ATM option and an out-of-the-money call at fixed moneyness, and the ATM skew multiplied by $\sqrt T$. Conventional 25-delta puts lie below the lowest strike for much of the May sample, so we track 95\pct{} and 105\pct{} moneyness instead.}\label{fig:tracked}
+\end{figure}
+
+\textbf{Key strikes.} All three tracked volatilities rose together (Figure~\ref{fig:tracked}). From 2 to 4 April the 95\pct{} put went from 24.9\pct{} to 52.2\pct{} and the 105\pct{} call from 14.5\pct{} to 36.9\pct{}. The normalised skew changed little by the 3 April close (\ensuremath{-}0.24 to \ensuremath{-}0.21), so volatility rose across the whole smile. It steepened in the 4 April move, from \ensuremath{-}0.21 at 06:00 to \ensuremath{-}0.31 at 07:20. The 4 April leg, unlike the first, came with a higher relative price for downside strikes.
+
+\section{What SABR captures}
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig3_smiles}
+\caption{Quoted volatilities (dots), SABR fits (lines, drawn over the calibration range) and the forward (diamonds). Compare curves within a panel only.}\label{fig:smiles}
+\end{figure}
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig5_sabr}
+\caption{SABR parameters with $\beta=1$, refitted each minute. Overnight on 2--3 April few calls have a bid, and $\rho$ at times runs to its lower bound: those values are not informative.}\label{fig:sabr}
+\end{figure}
+
+\textbf{Dynamics.} In April the story is mostly $\alpha$, which rises from 19\pct{} to 45\pct{}. Convexity $\nu\sqrt T$ also rises, from 0.60 to 0.70, and $\rho$ moves little (\ensuremath{-}0.76 to \ensuremath{-}0.80). In May, $\alpha$ falls from 48\pct{} at the low to 25\pct{} after the pause and is back at 34\pct{} a day later. At the May instants in Table~\ref{tab:prepost}, $\rho$ lies between \ensuremath{-}0.88 and \ensuremath{-}0.78.
+
+\textbf{Fit quality.} In the May expiry the median error is 0.24~vp and typically every fitted point lies inside the bid--ask spread. In the April expiry the median error is 0.49~vp, and before 4 April only 14--39\pct{} of points (session medians) lie inside the spread. Spreads were tight and the two-week smile bends more sharply near the forward and at the call wing than three parameters allow (Figure~\ref{fig:smiles}, left). Part of the later improvement is simply wider spreads: the median ATM bid--ask width went from 0.18~vp on 2 April to 0.79~vp on 4 April.
+
+\textbf{Where the formula breaks.} Hagan's expansion needs $\nu^2T$ to be small, and here it reaches 0.83. We simulated the SABR model itself at the calibrated parameters. Hagan's formula differs from it by up to 0.14~vp at the money, but by 0.5--1.2~vp at the worst strike in the calibration range. The fitted parameters are best read as smile descriptors in Hagan's formula, not as exact parameters of the diffusion. The Hagan density is non-negative between 4600 and 6600 at all our instants, but we did not test beyond the listed strikes, where the formula is known to fail.
+
+\section{How the risk-neutral distribution changed}
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig6_densities}
+\caption{Top: risk-neutral densities of the settlement value, drawn only between the listed strikes; the legend gives the mass below 4600. Bottom: probability of settling below 5000, from put price differences. The jump at the black line is a change of settlement date, not only news.}\label{fig:density}
+\end{figure}
+
+Within one expiry, densities at different times describe the \emph{same} random variable, the settlement value on a fixed date, so they can be compared without any maturity adjustment. The three curves in each panel of Figure~\ref{fig:density} are such a comparison.
+
+\textbf{Announcement to retaliation (April expiry).} The median settlement value fell from 5,729 to 5,452 to 5,181. The lower quartile fell further, from 5,563 to 4,867, so the distribution widened as it moved. The mass below 4600 went from 0.4\pct{} to 11\pct{}. Measured relative to the current forward, a loss of 5\pct{} or more by settlement went from a 11\pct{} to a 23\pct{} probability, and a gain of 5\pct{} or more from 5\pct{} to 30\pct{}. Both probabilities rose because the distribution widened: ATM volatility more than doubled. The shape changed little. The quartile skewness is negative throughout (\ensuremath{-}0.19 and \ensuremath{-}0.23) and shows no clear trend.
+
+\textbf{Low to pause (May expiry).} At the 7 April low, 27\pct{} of the mass lay below the lowest strike and the probability of settling below 5000 was 50\pct{}. The lower quartile is then not identified by the data, and we do not quote one. On 9 April the probability of settling below 5000 was 36\pct{} just before the pause and 13\pct{} at the close, and the interquartile range shrank from 770 to 489 points. By the 10 April close both had partly reversed, to 24\pct{} and 658 points. These are risk-neutral probabilities: they include risk premia and are not forecasts.
+
+\section{What dynamic the volatility index follows}
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig8_dynamics}
+\caption{Left: five-minute changes in the log of our index against ES returns. Right: AR(1) estimates from 2,000 simulated random walks with the same sessions and shocks as the data; the actual estimate lies well inside.}\label{fig:dynamics}
+\end{figure}
+
+Eight sessions of three-second data are not tens of thousands of independent observations. We sample every five minutes within sessions (633 RTH changes), never join sessions or expiries, and resample whole sessions for confidence intervals.
+
+\textbf{A random walk cannot be rejected, and the test is weak.} The pooled AR(1) coefficient of the log index, with a separate mean per session, is 0.971. Read naively, that is an Ornstein--Uhlenbeck process with a half-life of 118 minutes. But least squares is biased towards mean reversion in short samples. Random walks simulated with the same sessions and shocks give 0.954 on average, an apparent half-life of 74 minutes where none exists (Figure~\ref{fig:dynamics}). The Monte Carlo $p$-value of the unit root is 0.80; for VIX itself it is 0.83. A sample like ours would reject the random walk 99\pct{} of the time if the true half-life were 30 minutes, but only 38\pct{} if it were two hours.
+
+One session matters more than the rest. The pause moved volatility to a new level in the middle of 9 April, and an unmodelled level shift pushes the estimate towards a unit root (Perron, 1989). Without that session the coefficient is 0.943 ($p=0.36$), and with it split at 13:18 it is 0.930 ($p=0.21$). The unit root survives, but the lower end of the 90\pct{} interval for the half-life drops from 6 hours to about one. The split uses hindsight, so it is a sensitivity check and not a better test. We conclude that the data do not settle whether there is a pull within the day. They cannot speak to mean reversion over weeks.
+
+\textbf{Strong dependence on the futures return.} The slope of log-index changes on ES returns is \ensuremath{-}7.2 in the April expiry (95\pct{} interval from resampled sessions \ensuremath{-}8.2 to \ensuremath{-}6.8) and \ensuremath{-}4.5 in May (\ensuremath{-}5.5 to \ensuremath{-}4.1). We do not call that a change of regime, since shorter-dated volatility reacts more to any shock. For VIX, whose maturity is constant, the two slopes are closer (\ensuremath{-}5.8 and \ensuremath{-}4.6). Pooling all sessions gives \ensuremath{-}4.8 ($R^2$ 0.76), a number dominated by 7 and 9 April that describes neither expiry.
+
+Falls appear to move volatility more than rises. The interval for the difference between the two slopes includes zero for our index (\ensuremath{-}1.6 to +0.5) but not for ATM volatility (\ensuremath{-}2.0 to \ensuremath{-}0.1) or VIX (\ensuremath{-}2.5 to \ensuremath{-}0.2). Our index shows it only in the May expiry. With eight sessions we call the asymmetry suggestive.
+
+\textbf{Which model?} We fit each candidate on seven RTH sessions, some of them later in time, and score it on the eighth. Relative to a Gaussian random walk, adding mean reversion changes the average log score per observation by \ensuremath{-}0.008. Adding the ES return changes it by +0.70 and improves all 8 sessions. Student-$t$ shocks on top bring it to +0.82. The return is contemporaneous, so this describes co-movement and is not a forecast. Our preferred description is
+\begin{equation*}
+\Delta\ln\sigma_t=\lambda\,r_t+\varepsilon_t,\qquad \lambda\approx \ensuremath{-}7.2\ \text{(April expiry)},\ \ensuremath{-}4.5\ \text{(May expiry)},\qquad \varepsilon_t\ \text{fat-tailed}.
+\end{equation*}
+
+\textbf{Is this consistent with SABR?} SABR with $\beta=1$ also makes log volatility a random walk correlated with returns. Across RTH sessions the realised correlation between ATM volatility and ES has median \ensuremath{-}0.93, stronger than the fitted $\rho$ (\ensuremath{-}0.78). Over a full trading day, overnight included, realised volatility of ATM volatility was 3.5 in the April expiry and 4.3 in May, above the median fitted $\nu$ of 2.8 and 2.5. That is no surprise in a crisis week: $\rho$ and $\nu$ are prices for the option's whole life, and event-day jumps are outside the model.
+
+\section{What this means for hedging}
+How far ATM volatility moves when the market moves, relative to sliding along a fixed smile, is the skew stickiness ratio (Bergomi, 2009). It is 1 if volatility stays put at each strike, and 2 in the short-maturity limit of lognormal SABR. Its median over the RTH sessions is 1.9 (range 1.4--2.1): when ES fell, volatility rose even at a fixed strike. A Black-76 delta ignores this, so its hedging error should be predictable.
+
+We test that. Each out-of-the-money option within one standard deviation of the forward is held for five minutes and hedged with ES at its Black-76 delta. The error is regressed, with one coefficient, on vega $\times$ skew $\times$ return, using other sessions only (Table~\ref{tab:hedge}). The correction removes close to half of the squared error. Fitting on earlier sessions alone does nearly as well, so the result does not rest on hindsight. Assuming a ratio of 2 is less reliable: it made hedges \emph{worse} on 1, 2 and 9 April.
+\begin{table}[!h]\centering\small
+\caption{Reduction in the mean squared five-minute hedging error against a Black-76 delta. Mid prices, 633 intervals in eight RTH sessions; errors are averaged across strikes at each instant and intervals resample whole sessions.}\label{tab:hedge}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Hedge & Reduction (\%) & 95\pct{} interval & Sessions improved\\\midrule
+Coefficient from the other seven sessions & 45 & 30 to 54 & 7 of 8\\
+Coefficient from earlier sessions only & 41 & 30 to 54 & 7 of 7\\
+Fixed ratio of 2, nothing fitted & 40 & 13 to 59 & 5 of 8\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The scale matters. The root-mean-square Black-76 error is 2.2 index points, against a median half bid--ask spread of 1.4. The test uses mid prices and charges nothing for trading, so it shows better risk control, not a profit.
+
+\section{When the market rebounded, and how options showed it}
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig7_events}
+\caption{Three-second ES and ATM volatility around three events. Orange lines are time stamps from the event file: the announcement, the \emph{denial} of the false report (09:35), and the pause.}\label{fig:events}
+\end{figure}
+
+\textbf{There were two rebounds, and only one held.} The low, ES 4,842.75, came at 03:04:54 on 7 April. The first rebound was false. From 10:09 ES rose 5.7\pct{} in nine minutes, to 5,285 at 10:17, and ATM volatility dropped from 38.1\pct{} to 28.5\pct{}. All of the ES gain was gone within half an hour, and volatility was back near its old level. ES then fell again to 4,874.5 at 01:39 on 9 April, 32 points above the low. The second rebound began within about a minute of the 13:18 stamp on 9 April and held to the end of the sample. By 16:00 ES stood at 5,490, 7.9\pct{} above its level just before the pause, and had recovered 74\pct{} of the fall since 2 April. SPX closed up 9.4\pct{} on the day.
+
+\textbf{In option prices} the rebound had four features. (i)~ATM volatility fell from 38.7\pct{} to 29.2\pct{} in ten minutes, with ES up 6.0\pct{}. That was a local extreme: one minute later the figures were 30.8\pct{} and 4.4\pct{}. (ii)~Liquidity thinned at the same time: the median ATM bid--ask width rose from 0.4~vp to 2.0~vp in the first six minutes, so mid volatilities there are soft. (iii)~The left tail deflated, as Section~4 shows. (iv)~What happened to skew depends on the measure. Relative to ATM volatility it was roughly unchanged (\ensuremath{-}0.30 before the pause, \ensuremath{-}0.33 at the close). In absolute terms it fell with the level, from \ensuremath{-}11.7 to \ensuremath{-}8.3~vp per standard deviation, and SABR $\rho$ became less negative (\ensuremath{-}0.88 to \ensuremath{-}0.78). On 10 April ES fell to 6.7\pct{} below the previous day's high, and ATM volatility returned to 40\pct{}.
+
+\begin{table}[t]\centering\small
+\caption{Reactions to selected events: change from one minute before the stamp to 5 and 30 minutes after. Rank is the share of same-length, non-overlapping windows in that session with a smaller absolute ES move. The 2 April row stops at 16:15. A flag means that a much larger move, unrelated to any other listed event, lies 15--75 minutes away.}\label{tab:events}
+\begin{tabular}{@{}llrrrrrc@{}}\toprule
+ & & \multicolumn{2}{c}{ES (bp)} & \multicolumn{2}{c}{ATM vol (vp)} & Rank & Stamp \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Stamp (ET) & Event & 5 min & 30 min & 5 min & 30 min & 30 min & flag\\\midrule
+
+2 April 16:07 & Tariffs announced & \ensuremath{-}24 & -- & +0.3 & -- & -- & \\
+3 April 11:30 & Canada retaliates & +12 & +26 & \ensuremath{-}0.3 & \ensuremath{-}0.5 & 0.51 & \\
+4 April 06:00 & China files WTO dispute & +11 & \ensuremath{-}178 & \ensuremath{-}0.2 & +5.8 & 1.00 & yes\\
+4 April 07:21 & China: 34\% tariff & \ensuremath{-}24 & \ensuremath{-}56 & +1.2 & +2.4 & 0.90 & \\
+7 April 09:35 & White House denies pause report & \ensuremath{-}37 & +145 & +1.2 & \ensuremath{-}1.3 & 0.87 & yes\\
+7 April 11:14 & US ultimatum to China & \ensuremath{-}97 & +3 & +3.0 & +0.7 & 0.04 & \\
+8 April 07:00 & China rejects ultimatum & +7 & +25 & \ensuremath{-}0.1 & \ensuremath{-}0.3 & 0.72 & yes\\
+9 April 07:00 & China: 84\% tariff & \ensuremath{-}147 & \ensuremath{-}134 & +3.8 & +3.9 & 0.96 & \\
+9 April 13:18 & 90-day pause & +328 & +496 & \ensuremath{-}5.0 & \ensuremath{-}8.4 & 1.00 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Event stamps.} Of 24 listed events, 15 have a full 30-minute window, 3 are cut off by the end of a file and 6 fall where there are no data. Table~\ref{tab:events} shows selected events. The pause and China's 84\pct{} tariff line up with the tape to within about a minute. The false report does not: the file puts it at 09:13 and its denial at 09:35, but the rally started 56 minutes after the first stamp and 34 minutes after the denial. We date the episode by prices (10:09--10:18) and treat both stamps as unreliable. Both would fit if they had been entered in Central time, which is a guess we cannot check. The WTO row is flagged because of the 06:19 fall on 4 April discussed in Section~2, and the 8 April row because of a smaller, unlisted rise at 07:32.
+
+\section{Before and after}
+\begin{table}[t]\centering\small
+\caption{Market state before and after the main events. Compare columns only within an expiry. VIX is the exception. Dashes: not observed or not identified by the listed strikes.}\label{tab:prepost}
+\setlength{\tabcolsep}{4.2pt}
+
+\begin{tabular}{@{}l rrr@{\hspace{12pt}}|@{\hspace{8pt}}rrrrr@{}}\toprule
+ & \multicolumn{3}{c|@{\hspace{8pt}}}{April expiry} & \multicolumn{5}{c}{May expiry}\\
+ & 2 Apr & 3 Apr & 4 Apr & 7 Apr & 8 Apr & 9 Apr & 9 Apr & 10 Apr\\
+
+ & 16:00 & 16:00 & 16:00 & 03:05 & 16:00 & 13:17 & 16:00 & 16:00\\\midrule
+ES & 5,713 & 5,436 & 5,111 & 4,847 & 5,019 & 5,086 & 5,490 & 5,301\\
+Days to settlement & 14.7 & 13.7 & 12.7 & 39.3 & 37.7 & 36.8 & 36.7 & 35.7\\
+VIX & 21.4 & 29.7 & 43.9 & -- & 52.7 & 47.3 & 33.4 & 41.2\\
+\midrule
+Own index (\%) & 22.5 & 31.0 & 50.3 & 54.0 & 45.7 & 43.3 & 31.3 & 38.3\\
+ATM volatility (\%) & 19.7 & 26.9 & 44.3 & 47.0 & 39.7 & 38.5 & 25.3 & 33.6\\
+Skew $\times\sqrt T$ & \ensuremath{-}0.24 & \ensuremath{-}0.21 & \ensuremath{-}0.28 & \ensuremath{-}0.33 & \ensuremath{-}0.31 & \ensuremath{-}0.30 & \ensuremath{-}0.33 & \ensuremath{-}0.34\\
+SABR $\rho$ & \ensuremath{-}0.76 & \ensuremath{-}0.76 & \ensuremath{-}0.80 & \ensuremath{-}0.81 & \ensuremath{-}0.83 & \ensuremath{-}0.88 & \ensuremath{-}0.78 & \ensuremath{-}0.84\\
+SABR $\nu\sqrt T$ & 0.60 & 0.65 & 0.70 & 0.81 & 0.80 & 0.73 & 0.86 & 0.79\\
+\midrule
+Median settlement & 5,729 & 5,452 & 5,181 & 4,994 & 5,150 & 5,220 & 5,586 & 5,432\\
+Interquartile range & 278 & 359 & 511 & -- & 747 & 770 & 489 & 658\\
+P(below 5000) (\%) & 1 & 8 & 33 & 50 & 39 & 36 & 13 & 24\\
+P(below 4600) (\%) & 0 & 2 & 11 & 27 & 21 & 19 & 5 & 11\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:prepost} collects the comparison. Before the announcement the market was calm by any measure, including VIX, which had not exceeded 23.6 since 1 April. By the 3 April close volatility was higher and the shape of the smile roughly unchanged. The 4 April leg raised it much further and tilted it. VIX closed at 21.4 on 2 April and 52.7 on 8 April. It had already eased to 47.3 just before the pause and closed at 33.4, so the move after the announcement reversed 45\pct{} of the increase. VIX closed at 41.2 on 10 April and stood at 44.8 when the data end the next morning. After the pause the market was still priced as far riskier than before 2 April.
+
+\section{Robustness}
+Table~\ref{tab:robust} varies the main choices one at a time. The signs hold in each case. Two results do not hold in size: the level of our index during the crash, and with it the slope on ES when the unlisted tail is left out. We therefore lean on ATM volatility and VIX for levels.
+\begin{table}[!h]\centering\small
+\caption{Headline results under alternative choices.}\label{tab:robust}
+\begin{tabular}{@{}>{\raggedright}p{5.4cm}l>{\raggedright\arraybackslash}p{8.2cm}@{}}\toprule
+Result & Baseline & Alternatives\\\midrule
+Log-index change per unit ES return, both expiries & \ensuremath{-}4.8 (5 min) & \ensuremath{-}4.3 (1 min), \ensuremath{-}5.2 (15 min), \ensuremath{-}5.2 (30 min); \ensuremath{-}5.3 (ATM volatility), \ensuremath{-}4.7 (VIX), \ensuremath{-}5.5 (overnight), \ensuremath{-}2.6 (listed strikes only)\\
+Unit root, Monte Carlo $p$-value & 0.80 & 0.88 (ATM volatility), 0.83 (VIX), 0.83 (overnight), 0.36 (without 9 April), 0.21 (9 April split at 13:18)\\
+Own index at the 7 April low (\%) & 54.0 & 35.6 (no tail), 45.2 (convexity floor), 56.1 (SVI tail)\\
+Mass below 4600, 7 April low (\%) & 27 & 29 (SVI)\\
+P(below 4625), 4 April 16:00 (\%) & 12 & 14 (raw put price difference, no smoothing)\\
+ATM volatility, 2 April 16:00 (\%) & 19.7 & 20.2 (PM settlement)\\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item \emph{One expiry at a time.} There is no term structure, and no within-sample way to separate the weekend's news from the change of expiry. Only VIX bridges it.
+\item \emph{Truncated strikes.} In the crash, up to 27\pct{} of risk-neutral mass lies below 4600. Our index then rests on an extrapolated tail, and tail quantiles do not exist in the data.
+\item \emph{Missing hours.} The reversal after the 2 April announcement, part of the weekend move and the night of 9--10 April are unobserved.
+\item \emph{Few independent observations.} The dynamics rest on eight RTH and seven overnight sessions in one crisis. Intervals from so few sessions are rough, and the results should not be extended to normal markets.
+\item \emph{Settlement convention.} AM settlement is inferred from the calendar, not documented in the files.
+\item \emph{Event attribution.} Windows show timing, not causation. Several stamps disagree with prices.
+\end{itemize}
+
+\vspace{2pt}
+{\footnotesize\textbf{References.} Bergomi, L. (2009), Smile dynamics IV, \emph{Risk}. Breeden, D. and Litzenberger, R. (1978), Prices of state-contingent claims implicit in option prices, \emph{J.\ Business} 51. Cboe, \emph{Volatility Index Methodology: Cboe Volatility Index}. Gatheral, J. and Jacquier, A. (2014), Arbitrage-free SVI volatility surfaces, \emph{Quantitative Finance} 14. Hagan, P., Kumar, D., Lesniewski, A. and Woodward, D. (2002), Managing smile risk, \emph{Wilmott}. Perron, P. (1989), The Great Crash, the oil price shock, and the unit root hypothesis, \emph{Econometrica} 57. Event dates: \texttt{2025\_Liberation\_Day\_Tariff\_Main\_Events.csv}.\par}
+\end{document}
