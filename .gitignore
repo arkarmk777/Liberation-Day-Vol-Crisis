@@ -1,0 +1,27 @@
+# Raw market data is licensed and large: never commit it
+/data/RTH/
+/data/ETH/
+*.zip
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+# LaTeX by-products
+report/*.aux
+report/*.log
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+# Written on every run, but they contain raw market prices
+results/minute_state.csv
+results/window_*.csv
+results/pm/
+report/texput*
+.coverage
+.ruff_cache/
+# Local source inputs and test artifacts
+/data/events/
+.env
+.env.*
+/pytest-of-*/
+.DS_Store
